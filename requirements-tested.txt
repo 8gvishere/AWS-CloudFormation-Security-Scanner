@@ -1,0 +1,10 @@
+# Direct dependency versions used for local verification on Python 3.13.5.
+# These are not a complete transitive dependency lock. For normal installation,
+# follow README.md and pyproject.toml.
+PyYAML==6.0.3
+fastapi==0.128.2
+uvicorn==0.48.0
+jinja2==3.1.6
+python-multipart==0.0.29
+pytest==9.0.2
+httpx==0.28.1

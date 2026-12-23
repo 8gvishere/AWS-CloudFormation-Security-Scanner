@@ -1,0 +1,34 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Constructed rule fixture; not for AWS deployment",
+  "Parameters": {
+    "InputValue": {
+      "Type": "String"
+    }
+  },
+  "Resources": {
+    "Subject": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": []
+        },
+        "Policies": [
+          {
+            "PolicyName": "demo",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "*",
+                  "Resource": "*"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

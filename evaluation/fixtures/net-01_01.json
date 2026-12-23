@@ -1,0 +1,25 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Constructed rule fixture; not for AWS deployment",
+  "Parameters": {
+    "InputValue": {
+      "Type": "String"
+    }
+  },
+  "Resources": {
+    "Subject": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "fixture",
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "CidrIp": "0.0.0.0/0",
+            "FromPort": 22,
+            "ToPort": 22
+          }
+        ]
+      }
+    }
+  }
+}

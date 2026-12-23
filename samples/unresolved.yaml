@@ -1,0 +1,23 @@
+Description: Contains unresolved parameter and condition expressions.
+Parameters:
+  ApprovedCidr:
+    Type: String
+  IsProd:
+    Type: String
+Resources:
+  DynamicGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Example with dynamic ingress
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref ApprovedCidr
+  ConditionalTrail:
+    Type: AWS::CloudTrail::Trail
+    Condition: CreateTrail
+    Properties:
+      S3BucketName: example-logs
+      IsLogging: true
+      EnableLogFileValidation: true

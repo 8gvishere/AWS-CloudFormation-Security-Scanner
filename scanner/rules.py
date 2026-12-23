@@ -1,152 +1,289 @@
-"""Week 3: ONE explainable rule for internet-accessible SSH.
+"""Twelve explainable checks mirroring the proposed thesis rule catalogue.
 
-Rule SG-001 checks declared *inbound* permissions on security groups and
-standalone security-group-ingress resources. It does not scan a live AWS account.
+All checks are *template policy* checks, not deployed-account vulnerability assertions.
+Unknown values are REVIEW, not silently PASS. Deliberately conservative and bounded.
 """
-
-from __future__ import annotations
-
 import ipaddress
+import re
 from typing import Any
 
-from scanner.models import Finding, Resource, Status, Template
+from scanner.models import Check, Rule, Status
+from scanner.parser import is_dynamic
 
-RULE_ID = "SG-001"
-RULE_TITLE = "SSH open to the internet"
-RECOMMENDATION = (
-    "Restrict SSH (TCP/22) to approved source IP ranges, "
-    "or use a managed access method rather than public SSH."
-)
+_MISSING = object()
 
 
-def _is_dynamic(value: Any) -> bool:
-    """Does this value contain an unresolved CloudFormation expression?"""
-    return isinstance(value, dict) and any(
-        key == "Ref" or key.startswith("Fn::") for key in value if isinstance(key, str)
-    )
+def outcome(status: Status, path: str, evidence: Any, message: str) -> Check:
+    return Check(status, path, evidence, message)
 
 
-def _public_source(rule: dict[str, Any]) -> tuple[bool, bool]:
-    """Return (is_public, is_unknown) for directly declared IPv4/IPv6 CIDRs."""
-    public = False
-    unknown = False
-    found = False
-    for field in ("CidrIp", "CidrIpv6"):
-        if field not in rule:
-            continue
-        found = True
-        value = rule[field]
-        if _is_dynamic(value) or not isinstance(value, str):
-            unknown = True
-            continue
-        try:
-            network = ipaddress.ip_network(value, strict=False)
-        except ValueError:
-            unknown = True
-            continue
-        if network.prefixlen == 0:
-            public = True
-    if not found and not any(
-        field in rule for field in (
-            "SourceSecurityGroupId", "SourceSecurityGroupName", "SourcePrefixListId"
-        )
-    ):
-        # Malformed/partially specified rule: do not mark it secure.
-        unknown = True
-    return public, unknown
+def passed(path: str, message: str = "Rule satisfied for supported literal values.") -> Check:
+    return outcome(Status.PASS, path, None, message)
 
 
-def _allows_ssh(rule: dict[str, Any]) -> tuple[bool, bool]:
-    """Return (allows_ssh, unknown) for explicit protocol and port settings."""
-    protocol = rule.get("IpProtocol")
-    if _is_dynamic(protocol) or protocol is None:
-        return False, True
-    protocol = str(protocol).lower()
-    if protocol == "-1":
-        return True, False  # All-protocol rule also includes SSH.
-    if protocol in ("udp", "icmp", "icmpv6", "17", "1", "58"):
-        return False, False
-    if protocol not in ("tcp", "6"):
-        return False, True
+def review(path: str, evidence: Any = None, message: str = "Unresolved configuration requires review.") -> Check:
+    return outcome(Status.REVIEW, path, evidence, message)
 
-    low, high = rule.get("FromPort"), rule.get("ToPort")
-    if _is_dynamic(low) or _is_dynamic(high):
-        return False, True
+
+def failed(path: str, evidence: Any, message: str) -> Check:
+    return outcome(Status.FAIL, path, evidence, message)
+
+
+def na(path: str, message: str) -> Check:
+    return outcome(Status.NOT_APPLICABLE, path, None, message)
+
+
+def _ingress(resource: dict):
+    props = resource.get("Properties", {})
+    if resource["Type"] == "AWS::EC2::SecurityGroupIngress":
+        return [(props, "Properties")]
+    ing = props.get("SecurityGroupIngress", [])
+    if not isinstance(ing, list):
+        return None
+    return [(entry, f"Properties.SecurityGroupIngress[{idx}]") for idx, entry in enumerate(ing)]
+
+
+def _world_cidr(entry: dict, family: int):
+    key = "CidrIp" if family == 4 else "CidrIpv6"
+    value = entry.get(key, _MISSING)
+    if value is _MISSING:
+        return False
+    if is_dynamic(value) or not isinstance(value, str):
+        return None
     try:
-        # Reject bools and floats instead of accepting e.g. True as port 1.
-        if isinstance(low, bool) or isinstance(high, bool):
-            return False, True
-        if not isinstance(low, (int, str)) or not isinstance(high, (int, str)):
-            return False, True
-        if not str(low).lstrip("-").isdigit() or not str(high).lstrip("-").isdigit():
-            return False, True
-        start, stop = int(low), int(high)
+        network = ipaddress.ip_network(value, strict=False)
+        return network.version == family and network.prefixlen == 0
+    except ValueError:
+        return None
+
+
+def _port_match(entry: dict, requested: int):
+    protocol = entry.get("IpProtocol", _MISSING)
+    if is_dynamic(protocol) or protocol is _MISSING:
+        return None
+    if str(protocol) == "-1":
+        return True
+    if str(protocol).lower() not in ("tcp", "6"):
+        return False
+    start, end = entry.get("FromPort", _MISSING), entry.get("ToPort", _MISSING)
+    if start is _MISSING or end is _MISSING or is_dynamic(start) or is_dynamic(end):
+        return None
+    try:
+        return int(start) <= requested <= int(end)
     except (ValueError, TypeError):
-        return False, True
-    if not (0 <= start <= stop <= 65535):
-        return False, True
-    return start <= 22 <= stop, False
+        return None
 
 
-def _evaluate_ingress(rule: dict[str, Any]) -> tuple[Status, str]:
-    public, unknown_source = _public_source(rule)
-    permits_ssh, unknown_port = _allows_ssh(rule)
-    if public and permits_ssh:
-        return "FAIL", "Declared ingress permits SSH (TCP/22) from the entire internet."
-    if (public and unknown_port) or (unknown_source and permits_ssh):
-        return "REVIEW", "A dynamic or invalid ingress value prevents a certain SSH assessment."
-    if unknown_source and unknown_port:
-        return "REVIEW", "Both source and protocol/port details require manual review."
-    return "PASS", "No directly declared internet-wide SSH access found in this ingress rule."
+def _eval_ingress(resource: dict, family: int, port: int | None = None):
+    entries = _ingress(resource)
+    path = "Properties.SecurityGroupIngress" if resource["Type"] == "AWS::EC2::SecurityGroup" else "Properties"
+    if entries is None:
+        return review(path, message="Ingress is dynamic or is not a literal list.")
+    uncertain = None
+    for entry, ep in entries:
+        if not isinstance(entry, dict):
+            uncertain = review(ep, entry, "Ingress entry is not a static mapping.")
+            continue
+        cidr = _world_cidr(entry, family)
+        proto = entry.get("IpProtocol", _MISSING)
+        if port is None:
+            match = None if proto is _MISSING or is_dynamic(proto) else str(proto) == "-1"
+        else:
+            match = _port_match(entry, port)
+        if cidr is True and match is True:
+            rule_text = "all protocols" if port is None else f"TCP/{port}"
+            return failed(ep, {"cidr": entry.get("CidrIp" if family == 4 else "CidrIpv6"), "protocol": proto,
+                               "from": entry.get("FromPort"), "to": entry.get("ToPort")},
+                          f"Declared internet-wide ingress allows {rule_text}.")
+        if cidr is None and match is not False or match is None and cidr is not False:
+            uncertain = review(ep, entry, "CIDR or protocol/port expression cannot be resolved statically.")
+    return uncertain or passed(path, "No matching public ingress was declared in literal rules.")
 
 
-def _record(resource: Resource, path: str, status: Status, message: str) -> Finding:
-    if resource.condition and status == "FAIL":
-        status = "REVIEW"
-        message = (
-            f"Resource has Condition {resource.condition!r}; if enabled, this ingress "
-            "would expose SSH to the internet."
-        )
-    return Finding(
-        rule_id=RULE_ID,
-        status=status,
-        severity="HIGH" if status == "FAIL" else "REVIEW" if status == "REVIEW" else "INFO",
-        resource_id=resource.logical_id,
-        path=path,
-        message=message,
-        recommendation=RECOMMENDATION if status != "PASS" else "No action for this rule.",
-    )
+def net01(r): return _eval_ingress(r, 4, 22)
+def net02(r): return _eval_ingress(r, 6, 22)
+def net03(r):
+    a = _eval_ingress(r, 4, 3389)
+    b = _eval_ingress(r, 6, 3389)
+    return next((x for x in (a, b) if x.status == Status.FAIL), None) or next(
+        (x for x in (a, b) if x.status == Status.REVIEW), None
+    ) or a
+
+def net04(r):
+    a = _eval_ingress(r, 4)
+    b = _eval_ingress(r, 6)
+    return next((x for x in (a, b) if x.status == Status.FAIL), None) or next(
+        (x for x in (a, b) if x.status == Status.REVIEW), None
+    ) or a
+
+def net05(r): return _eval_ingress(r, 4, 22)
 
 
-def check_ssh_ingress(resource: Resource) -> list[Finding]:
-    """SG-001: check a supported resource and return its individual results."""
-    if resource.resource_type == "AWS::EC2::SecurityGroup":
-        prefix = f"Resources.{resource.logical_id}.Properties.SecurityGroupIngress"
-        ingress = resource.properties.get("SecurityGroupIngress", [])
-        if _is_dynamic(ingress) or not isinstance(ingress, list):
-            return [_record(resource, prefix, "REVIEW", "Ingress is not a literal list.")]
-        if not ingress:
-            return [_record(resource, prefix, "PASS", "No inline ingress rules are declared.")]
-        results = []
-        for index, item in enumerate(ingress):
-            path = f"{prefix}[{index}]"
-            if not isinstance(item, dict) or _is_dynamic(item):
-                results.append(_record(resource, path, "REVIEW", "Ingress entry is not a literal mapping."))
+def _policies(resource: dict):
+    props = resource.get("Properties", {})
+    kind = resource["Type"]
+    if kind in ("AWS::IAM::Policy", "AWS::IAM::ManagedPolicy"):
+        return [(props.get("PolicyDocument", _MISSING), "Properties.PolicyDocument")]
+    inline = props.get("Policies", [])
+    if not isinstance(inline, list):
+        return None
+    return [(p.get("PolicyDocument", _MISSING), f"Properties.Policies[{i}].PolicyDocument")
+            for i, p in enumerate(inline) if isinstance(p, dict)]
+
+
+def _statements(document, path):
+    if document is _MISSING or not isinstance(document, dict):
+        return None
+    statements = document.get("Statement", _MISSING)
+    if statements is _MISSING or not isinstance(statements, (dict, list)):
+        return None
+    if isinstance(statements, dict):
+        return [(statements, f"{path}.Statement")]
+    if isinstance(statements, list):
+        return [(stmt, f"{path}.Statement[{i}]") for i, stmt in enumerate(statements)]
+    return None
+
+
+def _as_list(value: Any):
+    return value if isinstance(value, list) else [value]
+
+
+def _iam_rule(resource, broad_service: bool):
+    policies = _policies(resource)
+    if policies is None:
+        return review("Properties.Policies", message="Inline IAM policies could not be read.")
+    if not policies:
+        return na("Properties.Policies", "No inline policy document is defined on this IAM resource.")
+    uncertain = None
+    for doc, dp in policies:
+        stmts = _statements(doc, dp)
+        if stmts is None:
+            uncertain = review(dp, message="IAM document or statements cannot be resolved.")
+            continue
+        for statement, sp in stmts:
+            if not isinstance(statement, dict) or any(is_dynamic(statement.get(k)) for k in ("Effect", "Action", "Resource", "NotAction", "NotResource")):
+                uncertain = review(sp, statement, "IAM permission fields contain dynamic or unsupported values.")
+                continue
+            if str(statement.get("Effect", "")).lower() != "allow":
+                continue
+            if "NotAction" in statement or "NotResource" in statement:
+                uncertain = review(sp, statement, "NotAction / NotResource semantics are outside this checker.")
+                continue
+            actions = _as_list(statement.get("Action", []))
+            resources = _as_list(statement.get("Resource", []))
+            any_resource = "*" in resources
+            if not any_resource:
+                continue
+            if broad_service:
+                matches = [act for act in actions if isinstance(act, str) and
+                           re.fullmatch(r"(iam|ec2|s3|kms|lambda|cloudformation|sts):\*", act, re.I)]
             else:
-                outcome, msg = _evaluate_ingress(item)
-                results.append(_record(resource, path, outcome, msg))
-        return results
-
-    if resource.resource_type == "AWS::EC2::SecurityGroupIngress":
-        prefix = f"Resources.{resource.logical_id}.Properties"
-        outcome, message = _evaluate_ingress(resource.properties)
-        return [_record(resource, prefix, outcome, message)]
-
-    return []  # Other resource types are OUT OF SCOPE, not verified secure.
+                matches = [act for act in actions if act == "*"]
+            if matches:
+                if "Condition" in statement:
+                    return review(sp, {"Action": matches, "Resource": "*", "Condition": statement["Condition"]},
+                                  "Wildcard Allow statement has a Condition; actual policy scope requires review.")
+                return failed(sp, {"Action": matches, "Resource": "*"},
+                              "IAM Allow statement uses broad actions against every resource.")
+    return uncertain or passed("Properties.PolicyDocument", "No matching broad Allow statement found.")
 
 
-def scan_template(template: Template) -> list[Finding]:
-    results: list[Finding] = []
-    for resource in template.resources:
-        results.extend(check_ssh_ingress(resource))
-    return results
+def iam01(r): return _iam_rule(r, False)
+def iam02(r): return _iam_rule(r, True)
+
+
+def s301(resource):
+    props = resource.get("Properties", {})
+    path = "Properties.PublicAccessBlockConfiguration"
+    pab = props.get("PublicAccessBlockConfiguration", _MISSING)
+    if pab is _MISSING:
+        return failed(path, None, "No bucket-level public access block configuration is declared (policy requirement).")
+    if not isinstance(pab, dict):
+        return review(path, pab)
+    flags = ("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets")
+    missing_or_false = [flag for flag in flags if flag not in pab or pab[flag] is False]
+    if missing_or_false:
+        return failed(path, {"not_explicitly_true": missing_or_false},
+                      "Not all four bucket-level public access guardrails are explicitly true.")
+    if any(is_dynamic(pab.get(flag)) or pab.get(flag) is not True for flag in flags):
+        return review(path, pab, "A public access block flag cannot be resolved as true or false.")
+    return passed(path)
+
+
+def s302(resource):
+    acl = resource.get("Properties", {}).get("AccessControl", _MISSING)
+    path = "Properties.AccessControl"
+    if acl is _MISSING:
+        return passed(path, "No public canned ACL is declared.")
+    if is_dynamic(acl) or not isinstance(acl, str):
+        return review(path, acl)
+    if acl.lower() in ("publicread", "publicreadwrite", "public-read", "public-read-write"):
+        return failed(path, acl, "Bucket declares a public canned ACL (other controls may override exposure).")
+    return passed(path)
+
+
+def s303(resource):
+    doc = resource.get("Properties", {}).get("PolicyDocument", _MISSING)
+    path = "Properties.PolicyDocument"
+    statements = _statements(doc, path)
+    if statements is None:
+        return review(path, message="Bucket policy statements cannot be statically resolved.")
+    uncertain = None
+    for s, sp in statements:
+        if not isinstance(s, dict) or any(is_dynamic(s.get(k)) for k in ("Effect", "Principal", "Action", "Condition")):
+            uncertain = review(sp, s, "Dynamic or unsupported bucket policy decision fields.")
+            continue
+        if str(s.get("Effect", "")).lower() != "allow" or s.get("Condition"):
+            continue
+        p = s.get("Principal")
+        public = p == "*" or (isinstance(p, dict) and "*" in _as_list(p.get("AWS", [])))
+        a = _as_list(s.get("Action", []))
+        sensitive = any(isinstance(v, str) and v.lower() in (
+            "s3:getobject", "s3:putobject", "s3:*", "*"
+        ) for v in a)
+        if public and sensitive:
+            return failed(sp, {"Principal": p, "Action": a},
+                          "Unconditional Allow with wildcard principal and sensitive S3 actions.")
+    return uncertain or passed(path)
+
+
+def _trail_bool(resource, key, required):
+    path = "Properties." + key
+    props = resource.get("Properties", {})
+    value = props.get(key, _MISSING)
+    if value is _MISSING:
+        if required:
+            return review(path, message=f"{key} is a required CloudFormation property but is missing.")
+        return failed(path, None, f"{key} is not explicitly enabled (CloudFormation default is false).")
+    if is_dynamic(value) or not isinstance(value, bool):
+        return review(path, None if is_dynamic(value) else value)
+    if value is False:
+        return failed(path, value, f"{key} is explicitly disabled.")
+    return passed(path)
+
+
+def log01(r): return _trail_bool(r, "IsLogging", True)
+def log02(r): return _trail_bool(r, "EnableLogFileValidation", False)
+
+SG = ("AWS::EC2::SecurityGroup",)
+INGRESS = ("AWS::EC2::SecurityGroupIngress",)
+IAM = ("AWS::IAM::Policy", "AWS::IAM::ManagedPolicy", "AWS::IAM::Role", "AWS::IAM::User", "AWS::IAM::Group")
+BUCKET = ("AWS::S3::Bucket",)
+POLICY = ("AWS::S3::BucketPolicy",)
+TRAIL = ("AWS::CloudTrail::Trail",)
+
+RULES = [
+    Rule("NET-01", "Internet-wide IPv4 SSH", "Networking", "HIGH", "Literal security-group ingress permits TCP/22 from 0.0.0.0/0.", "Restrict SSH to approved IP ranges or use an access broker.", SG, net01),
+    Rule("NET-02", "Internet-wide IPv6 SSH", "Networking", "HIGH", "Literal security-group ingress permits TCP/22 from ::/0.", "Restrict IPv6 SSH ingress to approved CIDRs.", SG, net02),
+    Rule("NET-03", "Internet-wide RDP", "Networking", "HIGH", "Literal security-group ingress permits TCP/3389 from anywhere.", "Limit RDP to trusted source networks or a secure management channel.", SG, net03),
+    Rule("NET-04", "Unrestricted all-protocol ingress", "Networking", "CRITICAL", "Literal ingress grants all protocols to a world-wide CIDR.", "Remove public all-protocol ingress and allow only needed ports.", SG, net04),
+    Rule("NET-05", "Standalone ingress permits public SSH", "Networking", "HIGH", "AWS::EC2::SecurityGroupIngress allows TCP/22 from 0.0.0.0/0.", "Restrict the standalone ingress rule to authorized networks.", INGRESS, net05),
+    Rule("IAM-01", "Full administrative wildcard grant", "IAM", "CRITICAL", "IAM Allow contains Action '*' and Resource '*'.", "Replace broad wildcards with least-privilege actions and resources.", IAM, iam01),
+    Rule("IAM-02", "Broad service wildcard grant", "IAM", "HIGH", "IAM Allow contains a high-impact service:* and Resource '*'.", "Scope actions and resources to necessary permissions.", IAM, iam02),
+    Rule("S3-01", "Bucket-level public access protections", "Storage", "MEDIUM", "Policy requires all four bucket-level PublicAccessBlock flags be explicitly true.", "Declare and enable all four bucket public-access-block flags.", BUCKET, s301),
+    Rule("S3-02", "Public canned S3 ACL", "Storage", "HIGH", "S3 bucket declares PublicRead or PublicReadWrite canned ACL.", "Remove public canned ACL settings and control access through explicit policies.", BUCKET, s302),
+    Rule("S3-03", "Unconditional public S3 bucket policy", "Storage", "HIGH", "S3 bucket policy includes wildcard principal with sensitive Allow actions and no Condition.", "Restrict principals, actions, and policy scope; validate public access controls.", POLICY, s303),
+    Rule("LOG-01", "CloudTrail logging enabled", "Logging", "HIGH", "IsLogging must be explicitly true; the property is required in CloudFormation.", "Set IsLogging: true in AWS::CloudTrail::Trail.", TRAIL, log01),
+    Rule("LOG-02", "CloudTrail log file integrity validation", "Logging", "MEDIUM", "EnableLogFileValidation must be true (default false).", "Set EnableLogFileValidation: true.", TRAIL, log02),
+]
+RULE_VERSION = "1.0.0"

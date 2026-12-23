@@ -1,1 +1,3 @@
-"""Learning-stage AWS CloudFormation template scanner (Weeks 1-3)."""
+"""Offline AWS CloudFormation static security analysis package."""
+
+__version__ = "1.0.0"

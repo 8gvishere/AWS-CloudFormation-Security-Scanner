@@ -1,0 +1,19 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Constructed rule fixture; not for AWS deployment",
+  "Parameters": {
+    "InputValue": {
+      "Type": "String"
+    }
+  },
+  "Resources": {
+    "Subject": {
+      "Type": "AWS::CloudTrail::Trail",
+      "Properties": {
+        "S3BucketName": "example-logs",
+        "IsLogging": true,
+        "EnableLogFileValidation": true
+      }
+    }
+  }
+}

@@ -1,0 +1,510 @@
+{
+  "description": "72 constructed rule-focused fixtures (3 FAIL, 2 PASS, 1 REVIEW each)",
+  "label_method": "Rule-predicate-designed fixtures, not an independent real-world dataset",
+  "cases": [
+    {
+      "file": "net-01_01.json",
+      "rule_id": "NET-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-01_02.json",
+      "rule_id": "NET-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-01_03.json",
+      "rule_id": "NET-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-01_04.json",
+      "rule_id": "NET-01",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-01_05.json",
+      "rule_id": "NET-01",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-01_06.json",
+      "rule_id": "NET-01",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-02_01.json",
+      "rule_id": "NET-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-02_02.json",
+      "rule_id": "NET-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-02_03.json",
+      "rule_id": "NET-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-02_04.json",
+      "rule_id": "NET-02",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-02_05.json",
+      "rule_id": "NET-02",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-02_06.json",
+      "rule_id": "NET-02",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-03_01.json",
+      "rule_id": "NET-03",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-03_02.json",
+      "rule_id": "NET-03",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-03_03.json",
+      "rule_id": "NET-03",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-03_04.json",
+      "rule_id": "NET-03",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-03_05.json",
+      "rule_id": "NET-03",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-03_06.json",
+      "rule_id": "NET-03",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-04_01.json",
+      "rule_id": "NET-04",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-04_02.json",
+      "rule_id": "NET-04",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-04_03.json",
+      "rule_id": "NET-04",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-04_04.json",
+      "rule_id": "NET-04",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-04_05.json",
+      "rule_id": "NET-04",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-04_06.json",
+      "rule_id": "NET-04",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-05_01.json",
+      "rule_id": "NET-05",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-05_02.json",
+      "rule_id": "NET-05",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-05_03.json",
+      "rule_id": "NET-05",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-05_04.json",
+      "rule_id": "NET-05",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-05_05.json",
+      "rule_id": "NET-05",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "net-05_06.json",
+      "rule_id": "NET-05",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-01_01.json",
+      "rule_id": "IAM-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-01_02.json",
+      "rule_id": "IAM-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-01_03.json",
+      "rule_id": "IAM-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-01_04.json",
+      "rule_id": "IAM-01",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-01_05.json",
+      "rule_id": "IAM-01",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-01_06.json",
+      "rule_id": "IAM-01",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-02_01.json",
+      "rule_id": "IAM-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-02_02.json",
+      "rule_id": "IAM-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-02_03.json",
+      "rule_id": "IAM-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-02_04.json",
+      "rule_id": "IAM-02",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-02_05.json",
+      "rule_id": "IAM-02",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "iam-02_06.json",
+      "rule_id": "IAM-02",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-01_01.json",
+      "rule_id": "S3-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-01_02.json",
+      "rule_id": "S3-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-01_03.json",
+      "rule_id": "S3-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-01_04.json",
+      "rule_id": "S3-01",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-01_05.json",
+      "rule_id": "S3-01",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-01_06.json",
+      "rule_id": "S3-01",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-02_01.json",
+      "rule_id": "S3-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-02_02.json",
+      "rule_id": "S3-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-02_03.json",
+      "rule_id": "S3-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-02_04.json",
+      "rule_id": "S3-02",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-02_05.json",
+      "rule_id": "S3-02",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-02_06.json",
+      "rule_id": "S3-02",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-03_01.json",
+      "rule_id": "S3-03",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-03_02.json",
+      "rule_id": "S3-03",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-03_03.json",
+      "rule_id": "S3-03",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-03_04.json",
+      "rule_id": "S3-03",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-03_05.json",
+      "rule_id": "S3-03",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "s3-03_06.json",
+      "rule_id": "S3-03",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-01_01.json",
+      "rule_id": "LOG-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-01_02.json",
+      "rule_id": "LOG-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-01_03.json",
+      "rule_id": "LOG-01",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-01_04.json",
+      "rule_id": "LOG-01",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-01_05.json",
+      "rule_id": "LOG-01",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-01_06.json",
+      "rule_id": "LOG-01",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-02_01.json",
+      "rule_id": "LOG-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-02_02.json",
+      "rule_id": "LOG-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-02_03.json",
+      "rule_id": "LOG-02",
+      "resource_id": "Subject",
+      "expected": "FAIL",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-02_04.json",
+      "rule_id": "LOG-02",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-02_05.json",
+      "rule_id": "LOG-02",
+      "resource_id": "Subject",
+      "expected": "PASS",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    },
+    {
+      "file": "log-02_06.json",
+      "rule_id": "LOG-02",
+      "resource_id": "Subject",
+      "expected": "REVIEW",
+      "note": "Hand-labelled expected result for the named rule; other applicable rules may also report."
+    }
+  ]
+}

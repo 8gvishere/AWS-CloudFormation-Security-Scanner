@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StratusScan — CloudFormation Security Scanner</title>
+  <meta name="description" content="Offline-first security policy scanner for CloudFormation YAML and JSON." />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand"><span class="brand-icon">◆</span><span>Stratus<span class="brand-accent">Scan</span></span></div>
+      <div class="nav-label">WORKSPACE</div>
+      <a href="/" class="nav-item active">◈ &nbsp; Security scanner</a>
+      <a href="/rules" class="nav-item">▤ &nbsp; Rule catalogue <span class="mini-pill">{{ rule_count }}</span></a>
+      <div class="sidebar-bottom">
+        <span class="status-dot"></span> Offline mode · No AWS credentials
+        <small>Version 1.0.0</small>
+      </div>
+    </aside>
+    <main class="content">
+      <header class="topbar"><div><span class="breadcrumb">Workspace</span><span class="chevron">/</span><span>Security scanner</span></div><div class="tag">Local analysis only</div></header>
+      <section class="hero">
+        <div class="eyebrow">INFRASTRUCTURE AS CODE / SECURITY</div>
+        <h1>CloudFormation security analysis<span class="title-dot">.</span></h1>
+        <p class="subheading">Find security policy gaps in AWS CloudFormation templates before deployment. No AWS account, credentials, or provisioning required.</p>
+      </section>
+      <section class="summary-grid" aria-label="Overview">
+        <article class="metric"><span>SECURITY RULES</span><strong>{{ rule_count }}</strong><small>Across networking, IAM, S3, logging</small></article>
+        <article class="metric"><span>INPUT TYPES</span><strong>YAML <em>/</em> JSON</strong><small>CloudFormation template subset</small></article>
+        <article class="metric"><span>DATA RETENTION</span><strong>None</strong><small>Scans processed in memory</small></article>
+      </section>
+      <section class="panel" aria-labelledby="upload-heading">
+        <div class="panel-header"><div><h2 id="upload-heading">Scan a template</h2><p>Choose an AWS CloudFormation template to evaluate against the rule catalogue.</p></div><span class="panel-step">01 / ANALYZE</span></div>
+        <form id="scan-form">
+          <label id="dropzone" class="dropzone" for="file" tabindex="0">
+            <span class="upload-icon">↥</span>
+            <strong id="upload-title">Drop your template here or browse files</strong>
+            <span id="upload-detail">Supports .yaml, .yml, .json · Max 1 MiB</span>
+            <input id="file" type="file" name="file" accept=".yaml,.yml,.json" required />
+          </label>
+          <div class="action-row"><div class="sample-links">Try a sample: <a href="/api/sample/insecure">Insecure template ↓</a><a href="/api/sample/secure">Secure template ↓</a><a href="/api/sample/unresolved">Unresolved template ↓</a></div><button id="scan-button" type="submit">Run security scan <span>→</span></button></div>
+        </form>
+        <div id="error" class="error" role="alert" hidden></div>
+      </section>
+      <section id="results" class="panel results" aria-labelledby="results-heading" hidden>
+        <div class="panel-header"><div><h2 id="results-heading">Security findings</h2><p id="scan-filename"></p></div><div class="export-buttons"><button class="secondary" id="download-json">Export JSON</button><button class="secondary" id="download-csv">Export CSV</button></div></div>
+        <div class="result-grid" id="result-summary"></div>
+        <div class="table-toolbar"><h3>Detailed checks</h3><label>Filter <select id="status-filter"><option value="ALL">All statuses</option><option value="FAIL">Fail</option><option value="REVIEW">Review</option><option value="PASS">Pass</option><option value="NOT_APPLICABLE">N/A</option></select></label></div>
+        <div class="table-wrap"><table><thead><tr><th>STATUS</th><th>RULE</th><th>RESOURCE</th><th>SEVERITY</th><th>EXPLANATION</th></tr></thead><tbody id="result-rows"></tbody></table></div>
+        <p class="disclaimer" id="disclaimer"></p>
+      </section>
+      <footer>StratusScan · Independent offline-first thesis implementation · Not a deployment-state auditor</footer>
+    </main>
+  </div>
+</body>
+</html>

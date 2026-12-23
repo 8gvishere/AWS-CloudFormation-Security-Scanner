@@ -1,130 +1,173 @@
-"""Week 2: load a bounded subset of AWS CloudFormation YAML and JSON safely.
+"""Bounded, non-executing parsing for CloudFormation JSON and a YAML subset.
 
-Parsing is not security analysis. This module converts file content into
-structured Resource objects; security rules live separately in rules.py.
+Known short-form intrinsic tags are normalized to their long-form mapping equivalents.
+This module deliberately never evaluates intrinsics, macros, nested stacks or conditions.
 """
-
-from __future__ import annotations
-
 import json
 from pathlib import Path
 from typing import Any
 
 import yaml
-from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 
-from scanner.models import Resource, Template
-
-MAX_TEMPLATE_BYTES = 1024 * 1024  # 1 MiB for this teaching prototype
-SUPPORTED_EXTENSIONS = {".yaml", ".yml", ".json"}
+MAX_BYTES = 1_048_576
+MAX_DEPTH = 48
+MAX_NODES = 50_000
+ALLOWED_SUFFIXES = {".yaml", ".yml", ".json"}
+INTRINSICS = {
+    "Ref": "Ref", "Sub": "Fn::Sub", "GetAtt": "Fn::GetAtt",
+    "Join": "Fn::Join", "Split": "Fn::Split", "Select": "Fn::Select",
+    "If": "Fn::If", "Equals": "Fn::Equals", "And": "Fn::And", "Or": "Fn::Or",
+    "Not": "Fn::Not", "FindInMap": "Fn::FindInMap", "ImportValue": "Fn::ImportValue",
+    "GetAZs": "Fn::GetAZs", "Base64": "Fn::Base64", "Cidr": "Fn::Cidr",
+    "Condition": "Condition", "Transform": "Fn::Transform",
+    "Length": "Fn::Length", "ToJsonString": "Fn::ToJsonString",
+}
 
 
 class TemplateError(ValueError):
-    """An input file cannot be interpreted as a supported template."""
+    """Invalid, unsafe, oversized or unsupported template input."""
 
 
-class CloudFormationSafeLoader(yaml.SafeLoader):
-    """SafeLoader with a SMALL allowlist of CloudFormation YAML tags."""
+class CloudFormationLoader(yaml.SafeLoader):
+    """SafeLoader with narrowly registered CloudFormation tags and duplicate checks."""
+
+    # CloudFormation commonly uses AWSTemplateFormatVersion: 2010-09-09.
+    # Treat date-looking YAML scalars as strings rather than Python dates.
+    yaml_implicit_resolvers = {
+        initial: [(tag, pattern) for tag, pattern in matches
+                  if tag != "tag:yaml.org,2002:timestamp"]
+        for initial, matches in yaml.SafeLoader.yaml_implicit_resolvers.items()
+    }
+
+    def construct_mapping(self, node, deep=False):
+        if not isinstance(node, yaml.MappingNode):
+            raise TemplateError("Expected a YAML mapping.")
+        result = {}
+        for key_node, value_node in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if not isinstance(key, str):
+                raise TemplateError("CloudFormation mapping keys must be strings.")
+            if key in result:
+                raise TemplateError(f"Duplicate YAML key: {key!r}")
+            result[key] = self.construct_object(value_node, deep=deep)
+        return result
 
 
-def _mapping_without_duplicates(loader: CloudFormationSafeLoader, node: MappingNode):
-    """Fail rather than silently overwriting repeated YAML keys."""
-    result = {}
-    for key_node, value_node in node.value:
-        key = loader.construct_object(key_node, deep=True)
-        if not isinstance(key, (str, int, float, bool)):
-            raise TemplateError("YAML mapping keys must be simple values")
-        if key in result:
-            raise TemplateError(f"Duplicate YAML key: {key!r}")
-        result[key] = loader.construct_object(value_node, deep=True)
-    return result
-
-
-CloudFormationSafeLoader.add_constructor(
-    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping_without_duplicates
-)
-
-
-def _intrinsic_constructor(long_name: str):
-    """Convert short CloudFormation tags to their JSON-style representation."""
-    def construct(loader: CloudFormationSafeLoader, node):
-        if isinstance(node, ScalarNode):
+def make_constructor(long_name):
+    def construct(loader, node):
+        if isinstance(node, yaml.ScalarNode):
             value = loader.construct_scalar(node)
-        elif isinstance(node, SequenceNode):
+            if long_name == "Fn::GetAtt" and "." in value:
+                value = value.split(".", 1)
+        elif isinstance(node, yaml.SequenceNode):
             value = loader.construct_sequence(node, deep=True)
-        elif isinstance(node, MappingNode):
+        elif isinstance(node, yaml.MappingNode):
             value = loader.construct_mapping(node, deep=True)
         else:
-            raise TemplateError("Unsupported intrinsic function value")
+            raise TemplateError("Unsupported intrinsic function data.")
         return {long_name: value}
     return construct
 
 
-for short_name, long_name in {
-    "!Ref": "Ref",
-    "!Sub": "Fn::Sub",
-    "!GetAtt": "Fn::GetAtt",
-    "!If": "Fn::If",
-}.items():
-    CloudFormationSafeLoader.add_constructor(
-        short_name, _intrinsic_constructor(long_name)
-    )
+for short, full in INTRINSICS.items():
+    CloudFormationLoader.add_constructor("!" + short, make_constructor(full))
 
 
-def _json_without_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    output = {}
+def reject_nonstandard_json_constant(value: str):
+    """Python's JSON decoder accepts NaN/Infinity by default; CloudFormation JSON must not."""
+    raise TemplateError(f"Invalid JSON constant: {value}")
+
+
+def reject_duplicates(pairs):
+    result = {}
     for key, value in pairs:
-        if key in output:
+        if key in result:
             raise TemplateError(f"Duplicate JSON key: {key!r}")
-        output[key] = value
-    return output
+        result[key] = value
+    return result
 
 
-def load_template(file_path: str | Path) -> Template:
-    """Load and check one template file. Do not deploy or run its contents.
-
-    Week 2 scope: .yaml/.yml/.json, a few common intrinsic tags, Resources.
-    Unknown YAML tags are rejected rather than guessed or executed.
-    """
-    path = Path(file_path)
-    if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
-        raise TemplateError("Expected a .yaml, .yml or .json template")
-    try:
-        if path.stat().st_size > MAX_TEMPLATE_BYTES:
-            raise TemplateError("Template is larger than the 1 MiB limit")
-        content = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise TemplateError(f"Cannot read {path}: {exc}") from exc
-    except UnicodeError as exc:
-        raise TemplateError("File must be UTF-8 text") from exc
-
-    try:
-        if path.suffix.lower() == ".json":
-            raw = json.loads(content, object_pairs_hook=_json_without_duplicates)
+def validate_tree(node: Any, depth=0, counter=None, ancestors=None) -> None:
+    """Limit graph size/depth and reject recursive YAML aliases and strange key types."""
+    if counter is None:
+        counter = [0]
+    if ancestors is None:
+        ancestors = set()
+    counter[0] += 1
+    if counter[0] > MAX_NODES:
+        raise TemplateError("Template has too many nodes.")
+    if depth > MAX_DEPTH:
+        raise TemplateError("Template nesting exceeds the supported maximum.")
+    if isinstance(node, (dict, list)):
+        identity = id(node)
+        if identity in ancestors:
+            raise TemplateError("Recursive YAML aliases are unsupported.")
+        ancestors.add(identity)
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if not isinstance(key, str):
+                    raise TemplateError("All CloudFormation mapping keys must be strings.")
+                validate_tree(value, depth + 1, counter, ancestors)
         else:
-            raw = yaml.load(content, Loader=CloudFormationSafeLoader)
-    except (json.JSONDecodeError, yaml.YAMLError, UnicodeError) as exc:
-        raise TemplateError(f"Invalid template syntax: {exc}") from exc
+            for child in node:
+                validate_tree(child, depth + 1, counter, ancestors)
+        ancestors.remove(identity)
+    elif not isinstance(node, (str, int, float, bool, type(None))):
+        raise TemplateError("Unsupported YAML value type.")
 
-    if not isinstance(raw, dict):
-        raise TemplateError("A CloudFormation template must be a mapping/object")
-    resources = raw.get("Resources")
+
+def parse_template(raw: bytes, filename: str) -> dict:
+    """Parse a single document into a normalized dictionary. No AWS calls are made."""
+    if Path(filename).suffix.lower() not in ALLOWED_SUFFIXES:
+        raise TemplateError("Only .yaml, .yml and .json files are supported.")
+    if not raw:
+        raise TemplateError("Uploaded file is empty.")
+    if len(raw) > MAX_BYTES:
+        raise TemplateError("Template exceeds the 1 MiB limit.")
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise TemplateError("Expected a UTF-8 encoded template.") from exc
+    try:
+        if filename.lower().endswith(".json"):
+            data = json.loads(text, object_pairs_hook=reject_duplicates,
+                              parse_constant=reject_nonstandard_json_constant)
+        else:
+            data = yaml.load(text, Loader=CloudFormationLoader)
+    except (yaml.YAMLError, json.JSONDecodeError, RecursionError, ValueError) as exc:
+        raise TemplateError(f"Unable to parse template: {exc}") from exc
+    validate_tree(data)
+    if not isinstance(data, dict):
+        raise TemplateError("CloudFormation template root must be a mapping.")
+    resources = data.get("Resources")
     if not isinstance(resources, dict) or not resources:
-        raise TemplateError("The template must contain a nonempty Resources mapping")
-
-    parsed = []
+        raise TemplateError("Template must declare a non-empty Resources mapping.")
     for logical_id, resource in resources.items():
         if not isinstance(logical_id, str) or not isinstance(resource, dict):
-            raise TemplateError("Each resource requires a string ID and a mapping")
-        resource_type = resource.get("Type")
-        if not isinstance(resource_type, str) or not resource_type:
-            raise TemplateError(f"Resource {logical_id!r} is missing a Type string")
-        properties = resource.get("Properties", {})
-        if not isinstance(properties, dict):
-            raise TemplateError(f"Resource {logical_id!r} needs a Properties mapping")
-        condition = resource.get("Condition")
-        if condition is not None and not isinstance(condition, str):
-            raise TemplateError(f"Resource {logical_id!r} has an invalid Condition")
-        parsed.append(Resource(logical_id, resource_type, properties, condition))
+            raise TemplateError("Each resource must have a logical ID and a mapping value.")
+        if not isinstance(resource.get("Type"), str):
+            raise TemplateError(f"Resource {logical_id!r} has no literal Type.")
+        if "Properties" in resource and not isinstance(resource["Properties"], dict):
+            # Intrinsic entire Properties is not evaluated in this subset.
+            raise TemplateError(f"Resource {logical_id!r} Properties must be a mapping.")
+    return data
 
-    return Template(source=str(path), resources=tuple(parsed))
+
+def load_path(path: str | Path) -> dict:
+    path = Path(path)
+    if not path.is_file():
+        raise TemplateError(f"File not found: {path}")
+    with path.open("rb") as stream:
+        data = stream.read(MAX_BYTES + 1)
+    return parse_template(data, path.name)
+
+
+def is_dynamic(node: Any) -> bool:
+    """Return whether a value contains unresolved CloudFormation expressions."""
+    if isinstance(node, dict):
+        if any(k == "Ref" or k == "Condition" or k.startswith("Fn::") for k in node):
+            return True
+        return any(is_dynamic(value) for value in node.values())
+    if isinstance(node, list):
+        return any(is_dynamic(value) for value in node)
+    return False
